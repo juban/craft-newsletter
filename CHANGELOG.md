@@ -1,5 +1,16 @@
 # Release Notes for Newsletter
 
+## Unreleased
+
+### Added
+
+- Add the ability to define per-site settings
+
+### Fixed
+
+- fix a bug in the Brevo adpater additional fields implementation that prevented subscriptions
+
+
 ## 3.0.0 - 2024-02-11
 
 ### Changed

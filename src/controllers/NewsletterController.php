@@ -4,21 +4,16 @@ namespace juban\newsletter\controllers;
 
 use craft\web\Controller;
 use juban\newsletter\models\NewsletterForm;
-use yii\web\BadRequestHttpException;
+use yii\web\MethodNotAllowedHttpException;
 use yii\web\Response;
 
-/**
- * NewsletterController class
- *
- * @author juban
- **/
 class NewsletterController extends Controller
 {
     protected array|int|bool $allowAnonymous = true;
 
     /**
      * @return Response|null
-     * @throws BadRequestHttpException
+     * @throws MethodNotAllowedHttpException
      */
     public function actionSubscribe(): ?Response
     {
@@ -27,8 +22,8 @@ class NewsletterController extends Controller
         // form validation
         $newsletterForm = new NewsletterForm();
         $newsletterForm->email = $this->request->post('email');
-        $newsletterForm->consent = $this->request->post('consent');
-        $newsletterForm->additionalFields = $this->request->post('additionalFields');
+        $newsletterForm->consent = $this->request->post('consent', false);
+        $newsletterForm->additionalFields = $this->request->post('additionalFields', []);
 
         // Subscribe failed, send the form back
         if (!$newsletterForm->subscribe()) {
@@ -45,7 +40,6 @@ class NewsletterController extends Controller
         // Subscribe was successful
         return $this->asModelSuccess(
             $newsletterForm,
-            null,
             data: [
                 'success' => true,
             ]
