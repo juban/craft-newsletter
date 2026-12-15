@@ -13,7 +13,6 @@ use Craft;
 use craft\behaviors\EnvAttributeParserBehavior;
 use craft\helpers\App;
 use GuzzleHttp\Client;
-use yii\helpers\VarDumper;
 
 /**
  *
@@ -128,6 +127,11 @@ class Brevo extends BaseNewsletterAdapter
             $client->getContactInfo($email);
             return true;
         } catch (ApiException $apiException) {
+            if ($apiException->getCode() === 404) {
+                // Contact not found is the expected answer for a new subscriber: nothing to log
+                return false;
+            }
+
             $this->_errorMessage = $this->_getErrorMessage($apiException);
             return false;
         }
@@ -195,12 +199,43 @@ class Brevo extends BaseNewsletterAdapter
             500 => 'Brevo internal server error (500).',
         ];
         $errorMessage = Craft::t('newsletter', 'The newsletter service is not available at that time. Please, try again later.');
-        if (array_key_exists($apiException->getCode(), $errorLogMessages)) {
-            Craft::error($errorLogMessages[$apiException->getCode()] . " " . VarDumper::dumpAsString($apiException), __METHOD__);
-        } else {
-            Craft::error("Brevo unknown error ({$apiException->getCode()}). " . VarDumper::dumpAsString($apiException->getResponseBody()), __METHOD__);
+        // Never log the exception, the request or the raw response body: they may contain personal data
+        $logMessage = $errorLogMessages[$apiException->getCode()] ?? sprintf('Brevo unknown error (%d).', $apiException->getCode());
+        $apiError = $this->_getApiErrorDetails($apiException);
+        if ($apiError !== '') {
+            $logMessage .= ' ' . $apiError;
         }
+        Craft::error($logMessage, __METHOD__);
         return $errorMessage;
+    }
+
+    /**
+     * Returns the error code and message reported by the Brevo API, without any personal data.
+     */
+    private function _getApiErrorDetails(ApiException $apiException): string
+    {
+        // The SDK passes the raw response stream (or a model) as response body
+        $body = $apiException->getResponseBody();
+        if (is_object($body) && method_exists($body, '__toString')) {
+            $body = (string)$body;
+        }
+        if (is_string($body)) {
+            $body = json_decode($body, true);
+        }
+
+        if (!is_array($body)) {
+            return '';
+        }
+
+        $details = [];
+        foreach (['code', 'message'] as $key) {
+            if (isset($body[$key]) && is_scalar($body[$key])) {
+                $value = preg_replace('/[^\s@]+@[^\s@]+/', '[email]', (string)$body[$key]);
+                $details[] = sprintf('%s: %s', $key, mb_substr((string)$value, 0, 200));
+            }
+        }
+
+        return implode(', ', $details);
     }
 
     public function getSubscriptionError(): ?string

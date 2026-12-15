@@ -1,5 +1,12 @@
 # Release Notes for Newsletter
 
+## Unreleased
+
+### Fixed
+
+- Brevo: a "contact not found" (404) answer for a new subscriber is no longer logged as an error
+- Brevo: error logs no longer contain the exception, request or response body, so subscriber data (e.g. email addresses) is kept out of the logs
+
 ## 2.2.0 - 2023-08-05
 
 ### Changed
